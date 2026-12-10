@@ -1,0 +1,334 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html{color-scheme:dark}body{margin:0}</style></head><body><title>Гостиная Mid-Century</title>
+<meta name="claude:search" content="Interactive 3D viewer of a mid-century modern living room with a kitchen. Choose a viewpoint from the dock or click a dot in the scene and the camera glides there with a smooth animation; you can also drag to orbit and scroll to zoom, or start an automatic tour. Dark interface, warm interior lighting, interior walkthrough.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Josefin+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: full-bleed 3D room; title top-left, caption card bottom-left above a dock of viewpoint chips; clickable dots float over the scene. */
+:root{
+  --bg:#0e1013;
+  --glass:rgba(18,20,25,.74);
+  --line:rgba(255,246,230,.16);
+  --fg:#f3eee5;
+  --muted:#a9a396;
+  --mustard:#e3a92b;
+  --mustard-ink:#241a04;
+  --teal:#3f9b94;
+  --display:'Josefin Sans','Avenir Next',system-ui,sans-serif;
+  --body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);
+  padding-block:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--mustard);outline-offset:2px}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:default}
+#loading{position:fixed;inset:0;z-index:20;display:grid;place-content:center;gap:6px;text-align:center;background:var(--bg);transition:opacity .7s ease}
+#loading.done{opacity:0;pointer-events:none}
+#loading b{font:600 20px var(--display);letter-spacing:.08em;text-transform:uppercase}
+#loading span{color:var(--muted)}
+
+.top{text-shadow:0 1px 8px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.5);position:fixed;z-index:5;left:max(16px,env(safe-area-inset-left,0px));top:calc(18px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.top h1{margin:0;font:600 22px/1.1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.top p{margin:6px 0 0;color:#e8e4dc;max-width:42ch}
+
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:150px;z-index:4;pointer-events:none;background:linear-gradient(rgba(10,12,14,.62),transparent)}
+#hotspots{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.hs{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid var(--fg);background:rgba(14,16,19,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);pointer-events:auto;display:grid;place-items:center;font:600 12px var(--display);transition:background .2s,border-color .2s,opacity .3s}
+.hs::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid var(--fg);opacity:.35;animation:ping 2.4s ease-out infinite}
+.hs span{position:absolute;left:38px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 10px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font:500 12px var(--body);opacity:0;pointer-events:none;transition:opacity .2s}
+.hs:hover,.hs:focus-visible{background:var(--mustard);border-color:var(--mustard);color:var(--mustard-ink)}
+.hs:hover span,.hs:focus-visible span{opacity:1}
+.hs.here{opacity:0;pointer-events:none}
+@keyframes ping{0%{transform:scale(.8);opacity:.5}100%{transform:scale(1.5);opacity:0}}
+
+.info{position:fixed;z-index:5;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100vw - 32px));padding:16px 18px;border-radius:14px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line)}
+.count{margin:0 0 6px;font:600 11px var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--mustard)}
+.info h2{margin:0 0 6px;font:600 20px/1.2 var(--display);letter-spacing:.04em}
+.info p:last-child{margin:0;color:var(--muted)}
+
+.dock{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px}
+.dlabel{font:500 11px var(--display);letter-spacing:.16em;text-transform:uppercase;color:#e8e4dc;text-shadow:0 1px 6px rgba(0,0,0,.7);min-height:1em}
+.dbtns{display:flex;gap:10px}
+.arrow{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(14,16,19,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font:400 20px/1 var(--body);padding:0;display:grid;place-items:center;transition:border-color .2s,color .2s}
+.arrow:hover{border-color:var(--mustard);color:var(--mustard)}
+.chips{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;scroll-snap-align:center;border:0;border-radius:999px;background:none;padding:9px 14px;color:var(--muted);font-weight:500;white-space:nowrap;transition:background .25s,color .25s}
+.chip:hover{color:var(--fg);background:rgba(255,255,255,.07)}
+.chip.on{background:var(--mustard);color:var(--mustard-ink)}
+.tour{flex:none;border:1px solid var(--line);border-radius:999px;background:none;padding:9px 16px;font-weight:700}
+.tour:hover{border-color:var(--teal);color:var(--teal)}
+.tour.on{background:var(--teal);border-color:var(--teal);color:#06201e}
+@media (max-width:640px){
+  .top p{display:none}
+  .top h1{font-size:17px}
+  .tour{padding:9px 12px}
+  .info{padding:12px 14px;bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+}
+@media (prefers-reduced-motion:reduce){.hs::after{animation:none}*{transition:none!important}}
+.credit{position:fixed;z-index:5;right:16px;top:20px;font:500 12px var(--body,sans-serif);letter-spacing:.06em;color:#e8e4dc;opacity:.8;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+</style>
+
+<canvas id="gl" aria-label="3D-модель гостиной в стиле mid-century modern"></canvas>
+<div id="loading"><b>Гостиная</b><span id="loadmsg">Загружаю модель</span></div>
+
+<header class="top">
+  <h1>Гостиная Mid-Century</h1>
+  <p>Листайте стрелками внизу или нажмите на кружок в комнате: камера плавно перелетит туда.</p>
+</header>
+
+<div id="hotspots"></div>
+
+<section class="info" id="info" aria-live="polite">
+  <p class="count" id="count"></p>
+  <h2 id="vt"></h2>
+  <p id="vd"></p>
+</section>
+
+<nav class="dock" aria-label="Точки обзора">
+  <div class="dlabel" id="dlabel" aria-live="polite"></div>
+  <div class="dbtns">
+    <button type="button" class="arrow" id="prev" aria-label="Предыдущая точка">‹</button>
+    <button type="button" class="arrow" id="next" aria-label="Следующая точка">›</button>
+  </div>
+  <div id="chips" hidden></div>
+  <button type="button" id="play" hidden></button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var loading=$('#loading'),loadmsg=$('#loadmsg');
+if(!window.THREE||!THREE.GLTFLoader||!THREE.OrbitControls){loadmsg.textContent='Не удалось загрузить 3D-библиотеку. Обновите страницу.';return}
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var clamp=function(v,a,b){return Math.min(b,Math.max(a,v))};
+
+/* ---------- viewpoints ---------- */
+/* pos / target are in metres; the room is about 10.5 x 8 x 3 m */
+var VIEWS=[
+  {id:'living',name:'Гостиная',pos:[-3.6,1.5,2.2],target:[-1.2,0.55,-0.3],fov:58,
+   text:'Мягкий диван с разноцветными подушками, за ним кухня-студия. Низкая посадка и тёплое дерево типичны для середины XX века.'},
+  {id:'media',name:'Деревянная стена',pos:[-0.8,1.4,0.5],target:[-5.7,1.1,0.3],fov:55,
+   text:'Стена с деревянными панелями и телевизор на низком шкафу.'},
+  {id:'chair',name:'Кресло',pos:[-2.6,1.35,-0.6],target:[-4.9,0.6,-2.6],fov:50,
+   text:'Кресло в углу у окна. Рядом пара растений и торшер.'},
+  {id:'records',name:'Виниловая стойка',pos:[-1.4,1.15,-0.9],target:[-1.4,0.45,-3.1],fov:50,
+   text:'Низкая консоль с виниловыми пластинками и папоротником.'},
+  {id:'windows',name:'Окна и шторы',pos:[-1.0,1.5,1.6],target:[-1.4,1.4,-3.3],fov:60,
+   text:'Два больших окна с карнизами и длинными шторами пропускают в комнату дневной свет.'},
+  {id:'shelves',name:'Книжные полки',pos:[-3.8,1.3,0.9],target:[-3.8,1.0,3.7],fov:52,
+   text:'Высокий стеллаж с книгами, чашами и растениями.'},
+  {id:'plant',name:'Растения',pos:[-3.0,1.4,1.8],target:[-5.2,0.9,3.2],fov:50,
+   text:'Крупные комнатные растения в углу рядом с книжными полками.'},
+  {id:'kitchen',name:'Кухня',pos:[0.9,1.65,1.4],target:[4.0,1.0,-0.4],fov:58,
+   text:'Кухонная линия вдоль правой стены: плита с вытяжкой, мойка и рабочие поверхности.'},
+  {id:'island',name:'Остров',pos:[0.2,1.5,1.1],target:[1.9,0.9,-1.1],fov:50,
+   text:'Кухонный остров с подвесным светильником над ним.'},
+  {id:'top',name:'План сверху',pos:[-0.7,12.5,0.5],target:[-0.7,0,0.4],fov:40,
+   text:'Вид строго сверху: расстановка мебели и зоны комнаты.'}
+];
+
+/* ---------- renderer / scene ---------- */
+var canvas=$('#gl');
+var renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true})}
+catch(err){loadmsg.textContent='Браузер не поддерживает WebGL, 3D-модель недоступна.';return}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=0.9;
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0e1013);
+var camera=new THREE.PerspectiveCamera(50,1,0.05,120);
+
+/* soft studio environment for reflections */
+(function(){
+  var c=document.createElement('canvas');c.width=4;c.height=256;
+  var g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,'#cfd8e6');gr.addColorStop(.5,'#8b8c90');gr.addColorStop(1,'#4a3c30');
+  g.fillStyle=gr;g.fillRect(0,0,4,256);
+  var env=new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(30,24,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.BackSide})));
+  var panel=new THREE.MeshBasicMaterial({color:0xfff3dc});
+  [[-8,6,0],[8,6,2],[0,9,-6]].forEach(function(p){var m=new THREE.Mesh(new THREE.PlaneGeometry(8,4),panel);m.position.set(p[0],p[1],p[2]);m.lookAt(0,0,0);env.add(m)});
+  var pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(env,0.03).texture;pm.dispose();
+})();
+scene.add(new THREE.HemisphereLight(0xffd9b0,0x1c120b,0.16));
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshBasicMaterial({color:new THREE.Color(0x605f3c).convertSRGBToLinear(),toneMapped:false}));plaster(ground.material);ground.rotation.x=-Math.PI/2;ground.position.set(-0.7,-0.07,0.3);scene.add(ground);
+var sun=new THREE.DirectionalLight(0xffc680,0.28);sun.position.set(-3,9,-8);scene.add(sun);
+/* evening mood: dim ambient, warm pools of light from lamps, pendants, wall washes */
+var lampSpec=[[-2.2,2.6,-0.2,1.0,8],[0.2,2.6,2.4,0.8,8],[-4.0,2.5,2.2,0.8,8],[1.88,2.0,-1.03,2.4,6],[-4.7,1.75,-2.3,2.2,6],[-1.5,1.15,-3.0,1.6,5],[-5.0,1.5,0.3,0.9,6],[3.2,2.3,0.5,1.0,6],[3.6,1.2,-0.5,0.8,5],[-3.9,1.6,3.3,0.9,5]];
+lampSpec.forEach(function(p,i){
+  var l=new THREE.PointLight(i%3===0?0xffa24d:0xffb870,p[3],p[4],1.8);l.position.set(p[0],p[1],p[2]);scene.add(l);
+});
+
+var controls=new THREE.OrbitControls(camera,canvas);
+controls.enableDamping=true;controls.dampingFactor=0.08;
+controls.minDistance=0.4;controls.maxDistance=24;
+controls.maxPolarAngle=Math.PI*0.97;
+controls.enableRotate=false;controls.enableZoom=false;controls.enablePan=false;
+
+/* ---------- viewpoints UI ---------- */
+var cur=0,tw=null,touring=false,tourTimer=0;
+var elChips=$('#chips'),elHot=$('#hotspots'),elCount=$('#count'),elVt=$('#vt'),elVd=$('#vd'),btnPlay=$('#play');
+elChips.innerHTML=VIEWS.map(function(v,i){return '<button type="button" class="chip" data-i="'+i+'">'+v.name+'</button>'}).join('');
+elHot.innerHTML=VIEWS.map(function(v,i){return '<button type="button" class="hs" data-i="'+i+'" aria-label="'+v.name+'">'+(i+1)+'<span>'+v.name+'</span></button>'}).join('');
+var chips=[].slice.call(elChips.children),dots=[].slice.call(elHot.children);
+/* each dot floats at the middle of what the viewpoint looks at */
+var anchors=VIEWS.map(function(v){return new THREE.Vector3(v.target[0],Math.max(0.5,v.target[1]),v.target[2])});
+
+
+/* soft plaster look: low-frequency colour drift + fine grain + gentle height gradient, instead of one flat colour */
+function plaster(m,gain){
+  m.onBeforeCompile=function(sh){
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;\nfloat h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\nfloat n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}')
+    .replace('#include <color_fragment>','#include <color_fragment>\nfloat nn=n3(vWp*0.9)*0.55+n3(vWp*3.7)*0.3+n3(vWp*31.)*0.15;float gy=smoothstep(0.,2.8,vWp.y);diffuseColor.rgb*=mix(0.8,1.16,nn)*mix(0.86,1.06,gy)*mix(vec3(0.93,1.0,0.9),vec3(1.07,1.03,0.93),n3(vWp*0.45+7.));');
+  };
+  m.needsUpdate=true;
+}
+function setUI(){
+  var v=VIEWS[cur];
+  $('#dlabel').textContent=v.name;elCount.textContent=(cur+1)+' из '+VIEWS.length;elVt.textContent=v.name;elVd.textContent=v.text;
+  chips.forEach(function(c,i){c.classList.toggle('on',i===cur);c.setAttribute('aria-pressed',i===cur)});
+  dots.forEach(function(d,i){d.classList.toggle('here',i===cur)});
+  var on=chips[cur];if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});
+  try{history.replaceState(null,'','#'+v.id)}catch(e){}
+}
+var ease=function(k){return k<0.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2};
+function goTo(i,instant){
+  cur=((i%VIEWS.length)+VIEWS.length)%VIEWS.length;setUI();
+  var v=VIEWS[cur],to={p:new THREE.Vector3(v.pos[0],v.pos[1],v.pos[2]),t:new THREE.Vector3(v.target[0],v.target[1],v.target[2]),f:v.fov};
+  if(instant||reduce){
+    camera.position.copy(to.p);controls.target.copy(to.t);camera.fov=to.f;camera.updateProjectionMatrix();controls.update();tw=null;controls.enabled=true;return;
+  }
+  var from={p:camera.position.clone(),t:controls.target.clone(),f:camera.fov};
+  var dist=from.p.distanceTo(to.p)+from.t.distanceTo(to.t);
+  tw={t0:performance.now(),dur:clamp(1300+dist*130,1700,3600),from:from,to:to,arc:Math.min(1.4,dist*0.07)};
+  controls.enabled=false;
+}
+function stopTour(){touring=false;clearTimeout(tourTimer);btnPlay.classList.remove('on');btnPlay.setAttribute('aria-pressed','false');btnPlay.textContent='Автотур'}
+function tourStep(){
+  if(!touring)return;
+  goTo(cur+1);
+  var wait=(tw?tw.dur:0)+3200;
+  tourTimer=setTimeout(tourStep,wait);
+}
+function startTour(){
+  touring=true;btnPlay.classList.add('on');btnPlay.setAttribute('aria-pressed','true');btnPlay.textContent='Стоп';
+  tourTimer=setTimeout(tourStep,300);
+}
+elChips.addEventListener('click',function(e){var b=e.target.closest('.chip');if(b){stopTour();goTo(+b.dataset.i)}});
+elHot.addEventListener('click',function(e){var b=e.target.closest('.hs');if(b){stopTour();goTo(+b.dataset.i)}});
+$('#prev').addEventListener('click',function(){stopTour();goTo(cur-1)});
+$('#next').addEventListener('click',function(){stopTour();goTo(cur+1)});
+btnPlay.addEventListener('click',function(){touring?stopTour():startTour()});
+window.addEventListener('keydown',function(e){
+  if(e.key==='ArrowRight'){stopTour();goTo(cur+1)}
+  else if(e.key==='ArrowLeft'){stopTour();goTo(cur-1)}
+  else if(e.key===' '&&e.target===document.body){e.preventDefault();touring?stopTour():startTour()}
+});
+
+window.addEventListener('hashchange',function(){
+  var h=location.hash.replace('#',''),i=VIEWS.findIndex(function(v){return v.id===h});
+  if(i>=0&&i!==cur){stopTour();goTo(i)}
+});
+
+/* ---------- sizing ---------- */
+function resize(){
+  var W=window.innerWidth,H=window.innerHeight;
+  renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);resize();
+
+/* ---------- model loading ---------- */
+function download(url,asText){
+  return fetch(url).then(function(r){
+    if(!r.ok)throw new Error(r.status);
+    var total=+r.headers.get('content-length')||0,got=0,chunks=[],rd=r.body.getReader();
+    return (function pump(){
+      return rd.read().then(function(x){
+        if(x.done){
+          var out=new Uint8Array(got),o=0;chunks.forEach(function(c){out.set(c,o);o+=c.length});return out;
+        }
+        chunks.push(x.value);got+=x.value.length;
+        loadmsg.textContent='Загружаю модель: '+(got/1e6).toFixed(1)+(total?' из '+(total/1e6).toFixed(1):'')+' МБ';
+        return pump();
+      });
+    })();
+  });
+}
+function getModel(){
+  return download('model/room.glb').then(function(u){return u.buffer}).catch(function(){
+    return download('model/room.gz.b64.txt').then(function(u){
+      var b=atob(new TextDecoder().decode(u).trim()),a=new Uint8Array(b.length);
+      for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+      return new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    });
+  });
+}
+function modelFailed(){loadmsg.textContent='Не удалось загрузить модель. Обновите страницу.'}
+getModel().then(function(buf){
+  loadmsg.textContent='Собираю сцену';
+  new THREE.GLTFLoader().parse(buf,'',onModel,modelFailed);
+},modelFailed);
+
+function onModel(g){
+  g.scene.traverse(function(o){
+    if(!o.isMesh)return;
+    var mats=Array.isArray(o.material)?o.material:[o.material];
+    mats.forEach(function(m){
+      if(m.name==='glass'){m.depthWrite=false;m.opacity=Math.min(m.opacity,0.35)}
+      if(m.transparent)m.depthWrite=false;
+      if(m.name==='glow_warm'||m.name==='yellow_glass'){m.emissiveIntensity=3.2}
+      m.envMapIntensity=0.3;if(m.name==='green_walls'||m.name==='walls')plaster(m);if(m.map)m.map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    });
+  });
+  scene.add(g.scene);
+  var h=location.hash.replace('#','');
+  var start=VIEWS.findIndex(function(v){return v.id===h});
+  goTo(start>=0?start:0,true);
+  loading.classList.add('done');
+  ready=true;
+}
+var ready=false;
+
+/* ---------- frame loop ---------- */
+var v3=new THREE.Vector3();
+function frame(now){
+  requestAnimationFrame(frame);
+  if(tw){
+    var k=clamp((now-tw.t0)/tw.dur,0,1),e=ease(k);
+    camera.position.lerpVectors(tw.from.p,tw.to.p,e);
+    camera.position.y+=Math.sin(Math.PI*e)*tw.arc;
+    controls.target.lerpVectors(tw.from.t,tw.to.t,e);
+    camera.fov=tw.from.f+(tw.to.f-tw.from.f)*e;camera.updateProjectionMatrix();
+    camera.lookAt(controls.target);
+    if(k>=1){tw=null;controls.enabled=true;controls.update()}
+  }else controls.update();
+  if(ready){
+    var W=window.innerWidth,H=window.innerHeight;
+    for(var i=0;i<dots.length;i++){
+      v3.copy(anchors[i]).project(camera);
+      var vis=v3.z<1&&Math.abs(v3.x)<1.05&&Math.abs(v3.y)<1.05;
+      dots[i].style.display=vis?'':'none';
+      if(vis)dots[i].style.transform='translate('+((v3.x*0.5+0.5)*W)+'px,'+((-v3.y*0.5+0.5)*H)+'px)';
+    }
+  }
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+setUI();
+})();
+</script>
+</body></html>
