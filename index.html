@@ -121,6 +121,7 @@ body::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;back
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 (function(){
@@ -299,7 +300,8 @@ function getModel(){
 function modelFailed(){loadmsg.textContent='Не удалось загрузить модель. Обновите страницу.'}
 getModel().then(function(buf){
   loadmsg.textContent='Собираю сцену';
-  new THREE.GLTFLoader().parse(buf,'',onModel,modelFailed);
+  var gl=new THREE.GLTFLoader(),dr=new THREE.DRACOLoader();dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');gl.setDRACOLoader(dr);
+  gl.parse(buf,'',onModel,modelFailed);
 },modelFailed);
 
 function onModel(g){
