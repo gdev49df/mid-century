@@ -88,6 +88,16 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:150px;z-index
 .music .off{display:none;position:absolute;width:22px;height:1.5px;background:currentColor;transform:rotate(-45deg);opacity:.85}
 .music:not(.on) .off{display:block}
 body::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(3,3,6,.68) 100%)}
+
+#story{position:fixed;inset:0;z-index:12;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));background:rgba(12,9,6,.5);-webkit-backdrop-filter:blur(26px) saturate(.85);backdrop-filter:blur(26px) saturate(.85);opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s;cursor:pointer}
+#story.open{opacity:1;visibility:visible;transition:opacity .45s}
+#story .sc{max-width:620px;text-align:left;transform:translateY(14px);transition:transform .6s cubic-bezier(.2,.7,.2,1);cursor:default}
+#story.open .sc{transform:none}
+#story .sk{font:600 11px var(--display);letter-spacing:.22em;text-transform:uppercase;color:var(--mustard)}
+#story h2{margin:10px 0 16px;font:600 clamp(34px,6vw,64px)/1.02 var(--display);letter-spacing:.02em}
+#story p{margin:0;font-size:clamp(16px,1.6vw,19px);line-height:1.65;color:#ece5d8;max-width:54ch}
+#story .sx{position:absolute;top:max(18px,env(safe-area-inset-top,0px));right:max(18px,env(safe-area-inset-right,0px));width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(14,16,19,.35);font:300 22px/1 var(--body);padding:0;display:grid;place-items:center}
+#story .sh{margin-top:26px;font-size:12px;letter-spacing:.08em;color:var(--muted)}
 .credit{position:fixed;z-index:5;right:16px;top:20px;font:500 12px var(--body,sans-serif);letter-spacing:.06em;color:#e8e4dc;opacity:.8;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 </style>
 
@@ -100,6 +110,7 @@ body::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;back
 </header>
 
 <div id="items"></div>
+<div id="story" role="dialog" aria-modal="true" aria-hidden="true"><button type="button" class="sx" aria-label="Закрыть">×</button><div class="sc"><div class="sk" id="sk"></div><h2 id="sh2"></h2><p id="sp"></p><div class="sh">Нажмите в любом месте или Esc, чтобы вернуться</div></div></div>
 <div id="hotspots"></div>
 
 <section class="info" id="info" aria-live="polite">
@@ -187,7 +198,7 @@ scene.add(new THREE.HemisphereLight(0x1c2850,0x0c0603,0.07));
 var ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshBasicMaterial({color:new THREE.Color(0x2b2a1a).convertSRGBToLinear(),toneMapped:false}));plaster(ground.material);ground.rotation.x=-Math.PI/2;ground.position.set(-0.7,-0.07,0.3);scene.add(ground);
 var sun=new THREE.DirectionalLight(0x5f78b8,0.12);sun.position.set(-3,6,-10);scene.add(sun);
 /* evening mood: dim ambient, warm pools of light from lamps, pendants, wall washes */
-var lampSpec=[[-2.2,2.6,-0.2,1.0,8],[0.2,2.6,2.4,0.8,8],[-4.0,2.5,2.2,0.8,8],[1.88,2.0,-1.03,2.4,6],[-4.7,1.75,-2.3,2.2,6],[-1.5,1.15,-3.0,1.6,5],[-5.0,1.5,0.3,0.9,6],[3.2,2.3,0.5,1.0,6],[3.6,1.2,-0.5,0.8,5],[-3.9,1.6,3.3,0.9,5]];
+var lampSpec=[[-2.2,2.6,-0.2,1.0,8],[0.2,2.6,2.4,0.8,8],[-4.0,2.5,2.2,0.8,8],[1.88,2.0,-1.03,2.4,6],[-4.7,1.75,-2.3,2.2,6],[-1.5,1.25,-2.55,1.5,5],[-5.0,1.5,0.3,0.9,6],[3.2,2.3,0.5,1.0,6],[3.6,1.2,-0.5,0.8,5],[-3.9,1.6,3.3,0.9,5]];
 lampSpec.forEach(function(p,i){
   var l=new THREE.PointLight(i%3===0?0xff9a40:0xffad5c,p[3]*1.6,p[4]+1,1.8);l.position.set(p[0],p[1],p[2]);scene.add(l);
 });
@@ -333,6 +344,16 @@ function onModel(g){
   });
   scene.add(g.scene);
   try{resolveItems(g.scene)}catch(err){}
+  /* unlit warm-plaster panel over the wall behind the console, so it can never render black */
+  (function(){
+    var W=512,H=320,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+    var base=x.createLinearGradient(0,0,0,H);base.addColorStop(0,'#c8ad84');base.addColorStop(.55,'#b89c72');base.addColorStop(1,'#8a6f50');x.fillStyle=base;x.fillRect(0,0,W,H);
+    var lp=x.createRadialGradient(W*0.55,H*0.52,10,W*0.55,H*0.52,W*0.62);lp.addColorStop(0,'rgba(255,226,170,.55)');lp.addColorStop(1,'rgba(255,226,170,0)');x.fillStyle=lp;x.fillRect(0,0,W,H);
+    var id=x.getImageData(0,0,W,H),d=id.data;for(var i=0;i<d.length;i+=4){var n=(Math.random()-0.5)*9;d[i]+=n;d[i+1]+=n;d[i+2]+=n}x.putImageData(id,0,0);
+    var t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.25,2.55),new THREE.MeshBasicMaterial({map:t,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    m.position.set(-1.225,1.29,-3.364);scene.add(m);
+  })();
   try{
     g.scene.updateMatrixWorld(true);var bx=new THREE.Box3(),cc=new THREE.Vector3();
     g.scene.traverse(function(o){
@@ -418,6 +439,7 @@ var ITEMS=[
  {v:'island',re:/Cylinder\d+_green_glossy/,n:'Подвесные светильники',t:'Три зелёных плафона над островом — акцент и свет для готовки.'},
  {v:'island',re:/Cube\d+_marble/,n:'Столешница',t:'Терраццо — мраморная крошка в светлой основе, тоже из 50-х.'}
 ];
+var STORIES={"Диван": "Низкие диваны с широкой посадкой вошли в моду в 1950-х, когда гостиная стала местом, где семья проводит вечер вместе. Грубая льняная ткань и деревянное основание на коротких ножках подчёркивают лёгкость формы, а яркие подушки добавляют цвета нейтральной базе.", "Подушки": "Геометрические принты на подушках — отсылка к абстрактной графике 1950-х. Охра, оранжевый и зелёный повторяют палитру ковра и стен, поэтому яркие пятна выглядят не случайными, а собранными.", "Ковёр": "Крупные круги и дуги на ковре напоминают абстрактное искусство середины века. Он собирает гостиную в одну зону: диван, столик и телевизор оказываются на одном цветном острове посреди паркета ёлочкой.", "Телевизор": "Телевизор стоит на низком шкафу с ножками — классическая схема середины века. Шкаф хранит технику и пластинки, а стена из реек за ним работает как тёплый фон, на котором тёмный экран не режет глаз.", "Деревянные рейки": "Вертикальные деревянные рейки пришли в интерьеры из скандинавского и американского дизайна 1950-х. Они добавляют тепла, немного гасят эхо и делают потолок визуально выше.", "Настенные часы": "Часы с неровным «амёбным» краем — типичная форма 1950-х, которую называли органической. Дизайнеры уходили от строгих прямых линий к мягким очертаниям, похожим на камень, листья и капли.", "Постер": "Геометрические постеры в тонких рамах — самый доступный способ добавить в комнату искусство. Охра, оливковый и тёмно-коричневый связывают их с мебелью и деревом.", "Постеры": "Серия геометрических постеров над консолью работает как одна большая картина. Одинаковые тонкие рамы и общая палитра делают шесть разных листов цельной композицией.", "Лаунж-кресло": "Lounge Chair придумали Чарльз и Рэй Имз и показали в 1956 году. Они хотели кресло с «тёплым, приветливым видом, как перчатка бейсболиста», — современный ответ старому английскому клубному креслу. Формованная фанера, мягкая кожа и поворотное основание сделали его иконой, которую выпускают и сегодня. Кресло в этой комнате выполнено в том же духе.", "Арочный торшер": "Арочные торшеры стали популярны в 1960-х: тяжёлое основание и длинная дуга позволяли подвесить свет над диваном или креслом, не трогая потолок. Тёплый оранжевый плафон рисует вокруг кресла уютный круг света, как в вечерней гостиной.", "Папоротник": "Комнатные растения были обязательной частью интерьера середины века: они смягчали строгие линии мебели и возвращали в дом немного природы. Зелёный угол у окна делает комнату живой.", "Проигрыватель": "Проигрыватель — центр вечернего ритуала: поставить пластинку, сесть в кресло и дослушать сторону до конца. В 1950–60-х винил был главным способом слушать джаз и новую музыку дома.", "Пластинки": "Пластинки стоят на ребре в открытой нише консоли: так удобно перебирать обложки, а сами обложки работают как маленькие картины. Коллекция говорит о хозяевах больше любых слов.", "Шторы": "Лёгкие льняные шторы в пол смягчают свет из больших окон и добавляют комнате высоты. Они же скрывают переплёты и делают окна частью мебели.", "Окна": "Большие окна с тонким тёмным переплётом — часть эстетики середины века: они стирают границу между домом и улицей и впускают много света. Вечером тот же переплёт превращается в тёмный рисунок на синем стекле.", "Книги": "Книги по дизайну и искусству на открытых полках — часть оформления: корешки добавляют цвета, а подборка рассказывает, чем живёт дом.", "Коллекция пластинок": "На открытых полках пластинки хранят рядом с книгами и растениями: музыка здесь не спрятана, а выставлена напоказ.", "Стрелиция": "Стрелицию называют райской птицей из-за цветка, похожего на птицу. Её большие листья-опахала были модным акцентом интерьеров 1960-х и остаются им до сих пор.", "Монстера": "Монстера с резными листьями — символ тропического уюта. Она любит рассеянный свет, не терпит сквозняков и растёт быстрее, чем кажется.", "Газовая плита": "Кухня в стиле mid-century объединяла рабочую зону и столовую: плита с вытяжкой, деревянные фасады, открытые полки и остров, за которым можно и готовить, и завтракать.", "Мойка": "Латунные детали на кухне перекликаются с ручками шкафов и светильниками, поэтому она выглядит собранной, а не набранной из случайных предметов.", "Кофемашина": "Современная кофемашина на классической деревянной столешнице — пример того, как новую технику вписывают в старую эстетику, не ломая её.", "Зелёная плитка": "Глазурованная плитка с неровной поверхностью ловит свет и выглядит живой. Оливковый зелёный был одним из любимых цветов 1960–70-х, и здесь он задаёт настроение всей кухне.", "Барные стулья": "Невысокие стулья с мягким зелёным сиденьем на тонких деревянных ножках лёгкие и компактные: они не загромождают остров и легко задвигаются под столешницу.", "Подвесные светильники": "Три абажура над островом дают рабочий свет и делят большое пространство на зоны. Зелёный и красный цвета повторяют палитру кухни, а тёплые лампы вечером превращают остров в центр дома.", "Столешница": "Терраццо — мраморная крошка в цементной или смоляной основе. Материал пришёл из Италии и стал популярным в середине века за прочность и декоративность: каждая плита выглядит немного иначе."};
 var itemEls=[],itemWorld=[],itemsHost=$('#items');
 function resolveItems(root){
   root.updateMatrixWorld(true);
@@ -436,12 +458,20 @@ function resolveItems(root){
     var el=document.createElement('button');el.type='button';el.className='it';
     el.setAttribute('aria-label',it.n);
     el.innerHTML='<span class="c"><b>'+it.n+'</b><i>'+it.t+'</i></span>';
-    el.addEventListener('click',function(e){e.stopPropagation();var o=el.classList.contains('open');itemEls.forEach(function(x){x.el.classList.remove('open')});if(!o)el.classList.add('open')});
+    el.addEventListener('click',function(e){e.stopPropagation();openStory(it)});
     itemsHost.appendChild(el);
     itemEls.push({el:el,vi:vi});itemWorld.push(best);
   });
 }
-document.addEventListener('click',function(){itemEls.forEach(function(x){x.el.classList.remove('open')})});
+var elStory=$('#story');
+function openStory(it){
+  $('#sk').textContent=(VIEWS.filter(function(v){return v.id===it.v})[0]||{}).name||'';
+  $('#sh2').textContent=it.n;$('#sp').textContent=STORIES[it.n]||it.t;
+  elStory.classList.add('open');elStory.setAttribute('aria-hidden','false');
+}
+function closeStory(){elStory.classList.remove('open');elStory.setAttribute('aria-hidden','true')}
+elStory.addEventListener('click',function(e){if(!e.target.closest('.sc')||e.target.closest('.sx'))closeStory()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeStory()});
 
 /* ---------- lo-fi music, generated in the browser (no files) ---------- */
 var Music=(function(){
