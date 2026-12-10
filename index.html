@@ -343,7 +343,7 @@ function onModel(g){
   }catch(err){}
   var h=location.hash.replace('#','');
   var start=VIEWS.findIndex(function(v){return v.id===h});
-  goTo(start>=0?start:0,true);
+  var topI=VIEWS.findIndex(function(v){return v.id==='top'});goTo(start>=0?start:(topI>=0?topI:0),true);
   loading.classList.add('done');
   ready=true;
 }
